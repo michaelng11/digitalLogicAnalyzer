@@ -1,0 +1,36 @@
+# Keep the Vivado project (.xpr), sources (.srcs), constraints and scripts.
+# Generated Vivado project directories
+/.Xil/
+/*.cache/
+/*.gen/
+/*.hw/
+/*.ip_user_files/
+/*.runs/
+/*.sim/
+/*.temp/
+
+# Batch build and simulation outputs
+/build/
+/xsim.dir/
+/xsim.ini
+*.bit
+*.dcp
+*.ltx
+*.rpt
+*.wdb
+*.vcd
+
+# Vivado and XSim logs, journals and telemetry
+*.jou
+*.log
+*.pb
+*.str
+/usage_statistics_webtalk.*
+/webtalk*.xml
+/webtalk*.html
+/hs_err_pid*.log
+/vivado*.backup.*
+
+# Windows Explorer
+Thumbs.db
+Desktop.ini

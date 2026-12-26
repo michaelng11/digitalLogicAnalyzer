@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Basys 3 • Logic analyzer</title>
+<style>
+*{box-sizing:border-box}body{margin:4vh auto;padding:0 4%;max-width:1500px;background:#0b111b;color:#e3edf8;font:15px system-ui}
+header,section,footer{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+header,footer{justify-content:space-between}h1{font-size:26px;margin:6px 0}small,label,p{color:#a2b4ca}
+small{letter-spacing:2px;font-weight:600}section{margin:22px 0;align-items:end}
+button,select{border:1px solid #354259;background:#1c293c;color:inherit;font:inherit;border-radius:7px;padding:10px 15px;cursor:pointer}
+select{display:block;margin-top:6px}button:disabled{opacity:.45;cursor:default}
+#arm,#connect{background:#6eebc3;color:#05271f;font-weight:650}
+canvas{width:100%;height:438px;background:#101b2a;border:1px solid #29384f;border-radius:10px;cursor:crosshair}
+output{color:#76edc7}footer{margin-top:16px}input{vertical-align:middle;accent-color:#6eebc3}
+#readout{font:14px monospace;color:#ffc476}#pan{width:25vw}
+</style>
+<header><div><small>BASYS 3 &nbsp; / &nbsp; JA &nbsp; • &nbsp; 8 CHANNELS</small><h1>Logic analyzer</h1></div><button id="connect">Connect USB</button></header>
+<section>
+<label>Sample rate<select id="rate"></select></label>
+<label>Trigger<select id="mode"><option>Immediate</option><option>Rising edge</option><option>Falling edge</option><option>Internal counter</option></select></label>
+<label>Channel<select id="channel" disabled></select></label>
+<button id="arm" disabled>Capture</button><button id="stopBtn" disabled>Abort</button>
+<button id="save" disabled>Export CSV</button>
+</section>
+<header><output id="message">Preview • simulated counter</output><p id="readout"></p></header>
+<canvas id="scope"></canvas>
+<footer><label>Zoom <input id="zoom" type="range" min="0" max="6" value="4"></label>
+<label>Position <input id="pan" type="range" min="0" max="2048" value="1024"></label>
+<span id="scale"></span></footer>
+<p>Orange marks sample 1024. Move over the trace to inspect a sample. JA inputs use 3.3 V logic and a shared ground.</p>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const [connect,rate,mode,channel,arm,stopBtn,save,message,scope,zoom,pan,scale,readout]=
+ 'connect rate mode channel arm stopBtn save message scope zoom pan scale readout'.split(' ').map(el);
+const pins=[1,2,3,4,7,8,9,10], N=2048;
+pins.forEach((pin,i)=>{
+ rate.add(new Option(100/2**i+' MS/s',i));
+ channel.add(new Option('D'+i+' / JA'+pin,i));
+});
+let samples=Uint8Array.from({length:N},(_,i)=>i), dt=10, cursor=1024;
+let port,reader,pending,offset,period,test,timeout;
+function draw(){
+ const w=scope.clientWidth,h=scope.clientHeight,d=devicePixelRatio;
+ scope.width=w*d;scope.height=h*d;
+ const ctx=scope.getContext('2d');ctx.scale(d,d);ctx.font='12px monospace';
+ const n=N>>zoom.value,first=Math.max(0,Math.min(N-n,+pan.value-n/2));
+ const x=i=>80+(w-96)*(i-first)/n;
+ scope.onpointermove=e=>{
+   cursor=Math.max(first,Math.min(first+n-1,first+Math.floor((e.offsetX-80)*n/(w-96))));
+   draw();
+ };
+ function vertical(i,color){
+   ctx.fillStyle=color;ctx.fillRect(x(i),30,1,h-38);
+ }
+ for(let k=0;k<=8;k++){
+   const i=first+n*k/8;vertical(i,'#28394e');
+   ctx.fillStyle='#a2b4ca';
+   if(k<8)ctx.fillText((i-1024)*dt+' ns',x(i),20);
+ }
+ pins.forEach((pin,b)=>{
+   const y=65+b*49;
+   ctx.strokeStyle=ctx.fillStyle=['#6eebc3','#75bfff','#c9a2ff','#fde285'][b%4];
+   ctx.fillText('D'+b+' JA'+pin,10,y-6);
+   ctx.beginPath();
+   for(let i=first;i<first+n;i++){
+     const v=y-23*((samples[i]>>b)&1);
+     ctx.lineTo(x(i),v);ctx.lineTo(x(i+1),v);
+   }
+   ctx.lineWidth=1.5;ctx.stroke();
+ });
+ vertical(1024,'#ffa740');
+ if(cursor>=first && cursor<first+n)vertical(cursor,'#ffffff88');
+ readout.textContent='#'+cursor+'   '+(cursor-1024)*dt+' ns   0x'+samples[cursor].toString(16).padStart(2,'0').toUpperCase();
+ scale.textContent=n+' samples visible  /  '+dt+' ns per sample';
+}
+zoom.oninput=pan.oninput=window.onresize=draw;
+mode.onchange=()=>{channel.disabled=![1,2].includes(mode.selectedIndex);rate.disabled=mode.selectedIndex===3};
+function controls(active){
+ arm.disabled=!port||active;stopBtn.disabled=!active;
+ mode.disabled=active;mode.onchange();
+ if(active)channel.disabled=rate.disabled=true;
+}
+async function write(value){
+ const writer=port.writable.getWriter();
+ try{await writer.write(Uint8Array.of(value))}finally{writer.releaseLock()}
+}
+async function abort(){
+ clearTimeout(timeout);pending=null;arm.disabled=stopBtn.disabled=true;
+ try{
+   await write(88);
+   await new Promise(resolve=>setTimeout(resolve,250));
+   message.textContent=save.disabled?'Ready • simulated preview':'Ready • previous trace retained';
+ }catch(e){message.textContent=e.message}
+ controls(false);
+}
+async function listen(){
+ try{
+   reader=port.readable.getReader();
+   while(true){
+     const {value,done}=await reader.read();
+     if(done)break;
+     if(!pending)continue;
+     if(offset+value.length>N)throw Error('Unexpected serial data. Reconnect.');
+     pending.set(value,offset);offset+=value.length;
+     message.textContent='Receiving '+offset+' / '+N;
+     if(offset===N){
+       clearTimeout(timeout);samples=pending;pending=null;dt=period;
+       message.textContent=test?(samples.every((v,i)=>v===(i&255))?'Counter test passed':'Counter test failed'):'Captured 2048 samples';
+       controls(false);save.disabled=false;cursor=1024;pan.value=1024;draw();
+     }
+   }
+ }catch(e){message.textContent=e.message}
+ finally{
+   clearTimeout(timeout);pending=null;reader?.releaseLock();
+   await port.close().catch(()=>{});port=null;controls(false);
+   connect.disabled=false;connect.textContent='Connect USB';
+   message.textContent='Disconnected • '+message.textContent;
+ }
+}
+connect.onclick=async()=>{
+ connect.disabled=true;
+ try{
+   const selected=await navigator.serial.requestPort();
+   await selected.open({baudRate:115200});
+   port=selected;connect.textContent='Connected';listen();await abort();
+ }catch(e){message.textContent=e.message;connect.disabled=false}
+};
+arm.onclick=async()=>{
+ const m=mode.selectedIndex,r=+rate.value;
+ test=m===3;period=test?10:10<<r;
+ const cmd=test?80:m===0?64+r:128+(r<<4)+(m===2?8:0)+channel.selectedIndex;
+ pending=new Uint8Array(N);offset=0;controls(true);
+ message.textContent='Armed • waiting for samples (previous trace shown)';
+ timeout=setTimeout(async()=>{await abort();message.textContent='Timed out • check trigger and port'},30000);
+ try{await write(cmd)}catch(e){await abort();message.textContent=e.message}
+};
+stopBtn.onclick=abort;
+save.onclick=()=>{
+ const rows=['sample,time_ns,D0,D1,D2,D3,D4,D5,D6,D7'];
+ samples.forEach((v,i)=>rows.push([i,(i-1024)*dt,...pins.map((_,b)=>(v>>b)&1)].join(',')));
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}));
+ a.download='capture.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+if(!navigator.serial){connect.disabled=true;message.textContent='Preview only • open in desktop Chrome or Edge for USB'}
+draw();
+</script>
+</html>
+
