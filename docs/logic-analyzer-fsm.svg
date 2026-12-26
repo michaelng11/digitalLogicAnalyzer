@@ -2,76 +2,68 @@
   <title id="title">Logic analyzer state transitions</title>
   <desc id="desc">Starting at IDLE, follow the arrows clockwise through FILL, WAIT_EDGE, POST, DRAIN and DUMP. Reset or abort returns any state to IDLE.</desc>
   <defs>
-    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#405675"/></marker>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M1 1 L9 5 L1 9 Z" fill="black" />
+    </marker>
   </defs>
-  <rect width="1060" height="600" rx="22" fill="#f7faff"/>
-  <g stroke="#405675" stroke-width="3" fill="none" marker-end="url(#arrow)">
-    <path d="M243 155 H436"/>
-    <path d="M618 155 H811"/>
-    <path d="M905 243 V361"/>
-    <path d="M817 455 H624"/>
-    <path d="M442 455 H249"/>
-    <path d="M155 367 V249"/>
-    <path d="M845 91 C778 -6 1032 -6 968 87"/>
+  <rect width="1060" height="600" fill="white" />
+  <g stroke="black" stroke-width="2.5" fill="none" marker-end="url(#arrow)">
+    <path d="M243 155 H436" />
+    <path d="M618 155 H811" />
+    <path d="M905 243 V361" />
+    <path d="M817 455 H624" />
+    <path d="M442 455 H249" />
+    <path d="M155 367 V249" />
+    <path d="M845 91 C778 -6 1032 -6 968 87" />
   </g>
-  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#243956" font-size="20">
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="black" font-size="20">
     <text x="342" y="136">Capture command</text>
     <text x="718" y="136">1,024 samples</text>
-    <text x="885" y="298" text-anchor="end">Trigger sample<tspan x="885" dy="25">stored</tspan></text>
+    <text x="885" y="312" text-anchor="end">Triggered</text>
     <text x="718" y="436">1,023 more samples</text>
     <text x="342" y="436">One clock cycle</text>
-    <text x="175" y="298" text-anchor="start">UART accepts<tspan x="175" dy="25">last byte</tspan></text>
+    <text x="175" y="312" text-anchor="start">Last byte accepted</text>
     <text x="905" y="55" font-size="17">No trigger</text>
-    <text x="530" y="294" font-size="25" font-weight="bold">2,048 samples</text>
-    <text x="530" y="325">8 channels per sample</text>
-    <text x="155" y="44" font-weight="bold">Start here</text>
-    <text x="530" y="579">Reset or abort from any state returns to IDLE.</text>
-    <g transform="translate(155 155)" fill="#28456b">
-      <circle r="86"/>
-      <g fill="white">
-        <text y="-29" font-size="21">0</text>
-        <text y="9" font-size="24" font-weight="bold">IDLE</text>
-        <text y="38" font-size="16">Wait for command</text>
+    <g transform="translate(155 155)">
+      <circle r="86" fill="white" stroke="black" stroke-width="2.5" />
+      <g fill="black">
+        <text y="-12" font-size="21">0</text>
+        <text y="22" font-size="24" font-weight="bold">IDLE</text>
       </g>
     </g>
-    <g transform="translate(530 155)" fill="#006c64">
-      <circle r="86"/>
-      <g fill="white">
-        <text y="-29" font-size="21">1</text>
-        <text y="9" font-size="24" font-weight="bold">FILL</text>
-        <text y="38" font-size="16">Save history</text>
+    <g transform="translate(530 155)">
+      <circle r="86" fill="white" stroke="black" stroke-width="2.5" />
+      <g fill="black">
+        <text y="-12" font-size="21">1</text>
+        <text y="22" font-size="24" font-weight="bold">FILL</text>
       </g>
     </g>
-    <g transform="translate(905 155)" fill="#006c64">
-      <circle r="86"/>
-      <g fill="white">
-        <text y="-29" font-size="21">2</text>
-        <text y="9" font-size="24" font-weight="bold">WAIT_EDGE</text>
-        <text y="38" font-size="16">Watch input</text>
+    <g transform="translate(905 155)">
+      <circle r="86" fill="white" stroke="black" stroke-width="2.5" />
+      <g fill="black">
+        <text y="-12" font-size="21">2</text>
+        <text y="22" font-size="24" font-weight="bold">WAIT_EDGE</text>
       </g>
     </g>
-    <g transform="translate(905 455)" fill="#006c64">
-      <circle r="86"/>
-      <g fill="white">
-        <text y="-29" font-size="21">3</text>
-        <text y="9" font-size="24" font-weight="bold">POST</text>
-        <text y="38" font-size="16">Finish capture</text>
+    <g transform="translate(905 455)">
+      <circle r="86" fill="white" stroke="black" stroke-width="2.5" />
+      <g fill="black">
+        <text y="-12" font-size="21">3</text>
+        <text y="22" font-size="24" font-weight="bold">POST</text>
       </g>
     </g>
-    <g transform="translate(530 455)" fill="#594494">
-      <circle r="86"/>
-      <g fill="white">
-        <text y="-29" font-size="21">5</text>
-        <text y="9" font-size="24" font-weight="bold">DRAIN</text>
-        <text y="38" font-size="16">Read first byte</text>
+    <g transform="translate(530 455)">
+      <circle r="86" fill="white" stroke="black" stroke-width="2.5" />
+      <g fill="black">
+        <text y="-12" font-size="21">5</text>
+        <text y="22" font-size="24" font-weight="bold">DRAIN</text>
       </g>
     </g>
-    <g transform="translate(155 455)" fill="#594494">
-      <circle r="86"/>
-      <g fill="white">
-        <text y="-29" font-size="21">4</text>
-        <text y="9" font-size="24" font-weight="bold">DUMP</text>
-        <text y="38" font-size="16">Send bytes</text>
+    <g transform="translate(155 455)">
+      <circle r="86" fill="white" stroke="black" stroke-width="2.5" />
+      <g fill="black">
+        <text y="-12" font-size="21">4</text>
+        <text y="22" font-size="24" font-weight="bold">DUMP</text>
       </g>
     </g>
   </g>
