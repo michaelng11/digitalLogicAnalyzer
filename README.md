@@ -1,70 +1,116 @@
 # Basys 3 USB logic analyzer
 
-1. Open DigitalLogicAnalyzer.xpr in Vivado 2018.2. Connect the board with a USB data cable, power it up, and use Hardware Manager > Open Target > Auto Connect > Program Device. Select build/analyzer.bit. Programming is volatile.
-2. Open analyzer.html in desktop Chrome or Edge. Close any serial terminal using the board, click Connect USB and choose its UART port. If local file access to Web Serial is unavailable, run Python from this folder with `python -m http.server 8000 --bind 127.0.0.1` and visit http://127.0.0.1:8000/analyzer.html.
-3. Select Internal counter and Capture. Look for Counter test passed. This checks 2048 bytes from the FPGA, counting 0 through 255 eight times. The initial preview is generated locally.
-4. For external measurements, power down before wiring. Connect ground to JA5 or JA11 and use 3.3 V logic only. Avoid 5 V signals and the JA supply pins. Reprogram after power cycling. D0 through D7 map in order to JA1, JA2, JA3, JA4, JA7, JA8, JA9 and JA10. Unconnected channels may float.
-5. Choose Immediate or a channel and edge, then Capture. Use Abort to cancel a wait. The viewer times out after 30 seconds. The center button resets the FPGA. After a board reset during capture, click Abort before retrying.
+Capture **8 digital signals** on Pmod JA, view the waveforms in a browser, and export samples to CSV. Each capture holds **2,048 samples** at up to **100 million samples per second**.
 
-Each snapshot contains 1024 history samples, the trigger sample at index 1024 and 1023 later samples. Edges during initial history fill are ignored. Immediate uses the first sample after fill as the time origin. At 100 MS/s the window spans 20.48 us. At 0.78125 MS/s it spans 2.62144 ms. The two-stage input synchronizers introduce latency and independently sampled bits can disagree near transitions. Use several samples per pulse. The sample rate is not a guaranteed input bandwidth. Capture pauses during readout (about 0.18 s).
+[Quick start](#quick-start) · [External signals](#capture-external-signals) · [Troubleshooting](#troubleshooting) · [State diagram](#state-diagram) · [UART protocol](#serial-protocol) · [Build and test](#rebuild-and-test)
 
-## Logic analyzer state diagram
+## Quick start
 
-The [logic_analyzer.v](DigitalLogicAnalyzer.srcs/sources_1/new/logic_analyzer.v) module uses a finite state machine (FSM). Each state represents one job. The rightmost seven-segment digit shows the current state number.
+You can test the FPGA and USB connection without connecting any probes. You'll need a Basys 3 board, a USB data cable, Vivado 2018.2 and desktop Chrome or Edge.
 
-```text
-                  Power up
-                     |
-                     v
-               +-----------+
-        +----->| 0  IDLE   |<-------------------------+
-        |      +-----+-----+                          |
-        |            | Valid capture command          |
-        |            v                                |
-        |      +-----------+                          |
-        |      | 1  FILL   |                          |
-        |      +-----+-----+                          |
-        |            | 1024 samples stored            |
-        |            v                                |
-        |      +--------------+    No trigger yet     |
-        |      | 2  WAIT_EDGE |----------------+      |
-        |      |              |<---------------+      |
-        |      +-----+--------+                       |
-        |            | Trigger sample stored          |
-        |            v                                |
-        |      +-----------+                          |
-        |      | 3  POST   |                          |
-        |      +-----+-----+                          |
-        |            | 1023 more samples stored       |
-        |            v                                |
-        |      +-----------+                          |
-        |      | 5  DRAIN  |                          |
-        |      +-----+-----+                          |
-        |            | One clock cycle                |
-        |            v                                |
-        |      +-----------+   UART accepts last byte |
-        |      | 4  DUMP   |--------------------------+
-        |      +-----------+
-        |
-  Reset or abort from any state
+### 1. Program the board
+
+1. Connect the board to your computer with the USB cable and switch it on.
+2. Open [DigitalLogicAnalyzer.xpr](DigitalLogicAnalyzer.xpr) in Vivado.
+3. If you don't have `build/analyzer.bit`, [build the bitstream](#build-the-bitstream) first.
+4. Open **Hardware Manager → Open Target → Auto Connect**.
+5. Select **Program Device**, choose `build/analyzer.bit` and click **Program**.
+
+The FPGA loses this configuration when you switch off the board. Repeat the programming step after each power cycle.
+
+### 2. Connect the waveform viewer
+
+1. Close any serial terminal using the board's UART port.
+2. Open [analyzer.html](analyzer.html) from your local project folder in Chrome or Edge.
+3. Click **Connect USB** and choose the board's UART port.
+
+The initial waveform is a simulated preview. Run the counter test to check that data is coming from the FPGA.
+
+### 3. Run the counter test
+
+1. Under **Trigger**, select **Internal counter**.
+2. Click **Capture**.
+3. Look for **Counter test passed**. This confirms that the viewer received the expected sequence of bytes from 0 through 255, repeated eight times.
+
+## Capture external signals
+
+### Wire the JA connector
+
+**Switch off the board before wiring. Use 3.3 V logic only.** Connect the signal source's ground to JA5 or JA11. Keep 5 V signals and the JA power pins away from the inputs.
+
+| Viewer channel | D0 | D1 | D2 | D3 | D4 | D5 | D6 | D7 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Pmod pin | JA1 | JA2 | JA3 | JA4 | JA7 | JA8 | JA9 | JA10 |
+
+Power the board back on, program it again and reconnect the viewer. Unconnected channels can show random transitions.
+
+### Choose a trigger
+
+| Trigger | When to use it |
+| --- | --- |
+| **Immediate** | Check the inputs without waiting for a transition. |
+| **Rising edge** | Capture the moment the selected channel changes from 0 to 1. |
+| **Falling edge** | Capture the moment the selected channel changes from 1 to 0. |
+
+Select a **Sample rate** and **Trigger**. For an edge trigger, select the **Channel** to watch. Click **Capture**. All eight channels are recorded together.
+
+For example, to capture a pulse on JA1, select **Rising edge** and **D0 / JA1**. Click **Capture**, then generate the pulse once the board displays **2**.
+
+### Read and save the waveform
+
+- The **orange line** marks sample 1,024. This is the trigger point, or the time origin for an immediate capture.
+- Use **Zoom** and **Position** to inspect a smaller time window. Move the pointer over the trace to see the sample number, time and byte value.
+- Click **Export CSV** to save the complete capture, including the time in nanoseconds and all eight channel values.
+
+### Choose a time window
+
+Faster sampling shows more detail. Slower sampling covers more time using the same memory.
+
+| Sample rate | Time between samples | Capture window |
+| --- | ---: | ---: |
+| 100 MS/s | 10 ns | 20.48 µs |
+| 25 MS/s | 40 ns | 81.92 µs |
+| 0.78125 MS/s | 1,280 ns | 2.62144 ms |
+
+Aim for several samples per pulse. Short pulses can be missed. Each input passes through two flip-flops, so transitions on different channels can appear one sample apart even when they occur together. Sampling pauses for about 0.18 seconds while the FPGA sends the capture.
+
+## Troubleshooting
+
+| Symptom | What to try |
+| --- | --- |
+| The viewer shows only a preview | Open it in desktop Chrome or Edge. If local file access is blocked, use the local server below. |
+| The port is unavailable | Close other serial terminals and check that the USB cable carries data. |
+| The display stays on **2** | The FPGA is waiting for an edge. Check the channel and polarity, or click **Abort** and try **Immediate**. The viewer times out after 30 seconds. |
+| You reset the board during a capture | Click **Abort** in the viewer before trying again. |
+
+### Run the viewer on localhost
+
+If needed, run this command from the project folder with Python installed, then open [the local viewer](http://127.0.0.1:8000/analyzer.html).
+
+```powershell
+python -m http.server 8000 --bind 127.0.0.1
 ```
+
+## State diagram
+
+The finite state machine (FSM) in [logic_analyzer.v](DigitalLogicAnalyzer.srcs/sources_1/new/logic_analyzer.v) controls one capture at a time. Start at **IDLE** and follow the arrows clockwise. Each circle's number matches the rightmost digit on the board.
+
+![Six circular states in capture order. IDLE leads to FILL, WAIT_EDGE, POST, DRAIN, DUMP and back to IDLE.](docs/logic-analyzer-fsm.svg)
 
 ### What each state does
 
-The sample counts below use the default `ADDR_BITS = 11`, which gives the analyzer 2048 memory locations. Each sample stores all eight channels in one byte.
-
 | Display | State | What happens |
 | --- | --- | --- |
-| 0 | `IDLE` | Waits for a capture command from the computer. A valid command sets the sample rate and trigger mode, clears the counters and memory pointer, and starts capture. |
-| 1 | `FILL` | Saves the first 1024 samples. The analyzer ignores edges during this step so every capture has a full history before the trigger. |
-| 2 | `WAIT_EDGE` | Keeps recording while it checks the selected channel for a rising or falling edge. When memory fills, the pointer wraps around and new samples replace the oldest ones. In immediate and counter test modes, the first sample in this state triggers the capture. |
-| 3 | `POST` | Saves 1023 more samples. The trigger sample was already saved in `WAIT_EDGE`, so the total is now 1024 earlier samples + 1 trigger sample + 1023 later samples. The pointer now points to the oldest sample. |
-| 5 | `DRAIN` | Gives the FPGA memory one clock cycle to put the oldest sample on the `data` output. At 100 MHz this takes just 10 ns, too briefly to see on the display. |
-| 4 | `DUMP` | Sends the samples to the UART in chronological order. While `busy` is high, the analyzer waits. Each time the UART accepts a byte, the pointer advances. The analyzer returns to `IDLE` when the UART accepts byte 2048, even though the UART is still transmitting that last byte. |
+| 0 | `IDLE` | Waits for a command, then sets the capture options and clears the counters and memory pointer. |
+| 1 | `FILL` | Records 1,024 samples of history. Edges during this initial fill are ignored. |
+| 2 | `WAIT_EDGE` | Keeps sampling until the chosen edge occurs. Once memory fills, new samples replace the oldest ones. Immediate and counter modes trigger on the first sample in this state. |
+| 3 | `POST` | Records 1,023 more samples. The trigger sample is already in memory, bringing the total to 2,048. |
+| 5 | `DRAIN` | Waits one clock cycle (10 ns) for memory to put the oldest sample on the data output. |
+| 4 | `DUMP` | Sends samples oldest first, waiting while the UART is busy. Returns to `IDLE` when the UART accepts the last byte. |
 
-**Why does 5 come before 4?** The numbers identify states. The Verilog transition logic determines their order. The first memory read must finish before the UART can accept the first byte, so `DRAIN` comes before `DUMP`.
+**Why does 5 come before 4?** The numbers identify states. The FPGA needs to read the first byte from memory before it can start sending data.
 
-Pressing the center reset button or sending the abort command (`0x58`) returns the analyzer to `IDLE` from any state.
+Press the center button or send `0x58` to return to `IDLE` from any state.
 
 ## Serial protocol
 
@@ -153,12 +199,21 @@ The FPGA sends no acknowledgement, header, timestamps, checksum or terminator. C
 
 ## Rebuild and test
 
-Run from the project directory in PowerShell with Vivado installed at the default path.
+Run these commands in PowerShell from the project folder. The paths assume Vivado 2018.2 is installed in the default location.
+
+### Build the bitstream
 
 ```powershell
 New-Item -ItemType Directory -Force build
 & C:\Xilinx\Vivado\2018.2\bin\vivado.bat -mode batch -source build.tcl
+```
+
+[build.tcl](build.tcl) writes the programming file to `build/analyzer.bit`. Check `build/timing.rpt` and `build/utilization.rpt` for timing and resource use.
+
+### Run the XSim tests
+
+```powershell
 .\simulate.ps1
 ```
 
-The batch build reads the project and writes the bitstream and reports into build. The separate XSim testbench uses full depth for core tests and a reduced 16-byte buffer for the serial loop through top. Look for PASS analyzer in build/test.log.
+Look for **PASS analyzer** in `build/test.log`. The [testbench](analyzer_tb.v) uses the full 2,048 samples for core tests and a smaller 16-byte buffer to test the UART through `top`.
