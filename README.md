@@ -2,7 +2,7 @@
 
 Capture **8 digital signals** on Pmod JA, view the waveforms in a browser, and export samples to CSV. Each capture holds **2,048 samples** at up to **100 million samples per second**.
 
-[Quick start](#quick-start) · [External signals](#capture-external-signals) · [Troubleshooting](#troubleshooting) · [State diagram](#state-diagram) · [UART protocol](#serial-protocol) · [Build and test](#rebuild-and-test)
+[Quick start](#quick-start) · [External signals](#capture-external-signals) · [Troubleshooting](#troubleshooting) · [System diagram](#system-block-diagram) · [State diagram](#state-diagram) · [UART protocol](#serial-protocol)
 
 ## Quick start
 
@@ -12,9 +12,8 @@ You can test the FPGA and USB connection without connecting any probes. You'll n
 
 1. Connect the board to your computer with the USB cable and switch it on.
 2. Open [DigitalLogicAnalyzer.xpr](DigitalLogicAnalyzer.xpr) in Vivado.
-3. If you don't have `build/analyzer.bit`, [build the bitstream](#build-the-bitstream) first.
-4. Open **Hardware Manager → Open Target → Auto Connect**.
-5. Select **Program Device**, choose `build/analyzer.bit` and click **Program**.
+3. Open **Hardware Manager → Open Target → Auto Connect**.
+4. Select **Program Device**, choose `build/analyzer.bit` and click **Program**.
 
 The FPGA loses this configuration when you switch off the board. Repeat the programming step after each power cycle.
 
@@ -91,6 +90,16 @@ If needed, run this command from the project folder with Python installed, then 
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
+## System block diagram
+
+![Computer and UART data flow, JA inputs, capture memory and seven-segment display](docs/system-diagram.svg)
+
+1. **Send a command.** The viewer sends one byte over USB. The UART receiver (RX) passes the capture settings to the logic analyzer.
+2. **Record the signals.** The analyzer samples all eight JA inputs together and saves each sample as one byte in memory. The seven-segment display shows the current state.
+3. **Return the capture.** The UART transmitter (TX) sends 2,048 bytes back to the viewer, oldest first. The viewer draws one waveform per channel.
+
+The UART and analyzer share the 100 MHz clock. Pressing the center button resets both through the debouncer.
+
 ## State diagram
 
 The finite state machine (FSM) in [logic_analyzer.v](DigitalLogicAnalyzer.srcs/sources_1/new/logic_analyzer.v) controls one capture at a time. Start at **IDLE** and follow the arrows clockwise. Each circle's number matches the rightmost digit on the board.
@@ -114,7 +123,7 @@ Press the center button or send `0x58` to return to `IDLE` from any state.
 
 ## Serial protocol
 
-Use **115200 baud, 8N1** (8 data bits, no parity, 1 stop bit) with no flow control. Send **one raw command byte** without a newline. For example, send the byte `0xAB`. Typing `AB` in a text terminal sends two ASCII bytes instead.
+Use **115200 baud, 8N1** (8 data bits, no parity, 1 stop bit) with no flow control. Send **one raw command byte** without a newline.
 
 ```text
 Computer                                  FPGA
@@ -161,22 +170,6 @@ The interval between samples is `10 ns * 2^r`. MS/s means million samples per se
 | `110` | 1.5625 MS/s | 640 ns | `0x46` |
 | `111` | 0.78125 MS/s | 1280 ns | `0x47` |
 
-### Command examples
-
-| Hex | Binary | Action |
-| --- | --- | --- |
-| `0x40` | `01000000` | Immediate at 100 MS/s |
-| `0x50` | `01010000` | Internal counter test |
-| `0x58` | `01011000` | Abort |
-| `0x80` | `10000000` | D0 rising at 100 MS/s |
-| `0x81` | `10000001` | D1 rising at 100 MS/s |
-| `0x88` | `10001000` | D0 falling at 100 MS/s |
-| `0x93` | `10010011` | D3 rising at 50 MS/s |
-| `0xAB` | `10101011` | D3 falling at 25 MS/s |
-| `0xFF` | `11111111` | D7 falling at 0.78125 MS/s |
-
-For example, split `0xAB` into `1 010 1 011`. The fields select edge triggering, 25 MS/s, a falling edge and channel D3.
-
 ### FPGA to computer
 
 Each completed capture returns **2048 raw bytes**, oldest first. Each byte holds one sample of all eight channels.
@@ -196,24 +189,3 @@ For example, a sample of `0xB2` (`10110010`) means D7, D5, D4 and D1 were high. 
 | 1025 through 2047 | 1023 samples after the trigger |
 
 The FPGA sends no acknowledgement, header, timestamps, checksum or terminator. Calculate each sample's time relative to the trigger using `(index - 1024) * sample_interval`. Read all 2048 bytes before sending another capture command. Transfer takes about 178 ms, plus any time spent capturing and waiting for the trigger.
-
-## Rebuild and test
-
-Run these commands in PowerShell from the project folder. The paths assume Vivado 2018.2 is installed in the default location.
-
-### Build the bitstream
-
-```powershell
-New-Item -ItemType Directory -Force build
-& C:\Xilinx\Vivado\2018.2\bin\vivado.bat -mode batch -source build.tcl
-```
-
-[build.tcl](build.tcl) writes the programming file to `build/analyzer.bit`. Check `build/timing.rpt` and `build/utilization.rpt` for timing and resource use.
-
-### Run the XSim tests
-
-```powershell
-.\simulate.ps1
-```
-
-Look for **PASS analyzer** in `build/test.log`. The [testbench](analyzer_tb.v) uses the full 2,048 samples for core tests and a smaller 16-byte buffer to test the UART through `top`.

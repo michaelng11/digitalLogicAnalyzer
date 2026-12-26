@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="504" viewBox="0 0 1080 504" role="img" aria-labelledby="title desc">
+  <title id="title">Basys 3 logic analyzer system</title>
+  <desc id="desc">The computer sends commands through the UART receiver. The logic analyzer captures eight JA inputs in memory, updates the seven-segment display and returns samples through the UART transmitter.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="black"/>
+    </marker>
+  </defs>
+  <rect width="1080" height="504" fill="white"/>
+  <g fill="white" stroke="black" stroke-width="2">
+    <rect x="345" y="15" width="715" height="474" stroke-dasharray="8 6"/>
+    <rect x="20" y="162" width="198" height="180"/>
+    <rect x="383" y="162" width="202" height="72"/>
+    <rect x="383" y="270" width="202" height="72"/>
+    <rect x="755" y="162" width="265" height="180"/>
+    <rect x="755" y="43" width="265" height="62"/>
+    <rect x="755" y="399" width="265" height="62"/>
+    <g fill="none" marker-end="url(#arrow)">
+      <path d="M218 198 H380"/>
+      <path d="M585 198 H752"/>
+      <path d="M755 306 H588"/>
+      <path d="M383 306 H221"/>
+      <path d="M888 105 V159"/>
+      <path d="M888 342 V396"/>
+    </g>
+  </g>
+  <g font-family="Arial, sans-serif" fill="black" text-anchor="middle" font-size="20">
+    <g font-weight="bold" font-size="23">
+      <text x="383" y="65" text-anchor="start">Basys 3</text>
+      <text x="119" y="231">Computer</text>
+      <text x="484" y="206">UART RX</text>
+      <text x="484" y="314">UART TX</text>
+      <text x="888" y="82">Pmod JA</text>
+      <text x="888" y="212">Logic analyzer</text>
+    </g>
+    <text x="119" y="265">Waveform</text>
+    <text x="119" y="290">viewer</text>
+    <text x="282" y="184">1 command</text>
+    <text x="282" y="292">2,048 bytes</text>
+    <text x="282" y="248" font-weight="bold">USB</text>
+    <text x="282" y="271" font-size="17">115200 baud</text>
+    <text x="670" y="184">Command</text>
+    <text x="670" y="292">Samples</text>
+    <text x="888" y="249">Trigger logic</text>
+    <text x="888" y="280">2,048-byte memory</text>
+    <text x="905" y="140" text-anchor="start">8 inputs</text>
+    <text x="905" y="377" text-anchor="start">State</text>
+    <text x="888" y="437">Seven-segment display</text>
+    <text x="383" y="413" text-anchor="start">100 MHz clock</text>
+    <text x="383" y="444" text-anchor="start">Center button → debouncer → reset</text>
+  </g>
+</svg>
